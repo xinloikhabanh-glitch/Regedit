@@ -56,7 +56,7 @@ function clampInt(v, min, max, def) {
 
 const PS_NATIVE_TYPE = `
 if (-not ([System.Management.Automation.PSTypeName]'MKO.Native').Type) {
-  Add-Type -Namespace MKO -Name Native -UsingNamespace 'System.Runtime.InteropServices' -MemberDefinition @'
+  Add-Type -Namespace MKO -Name Native -MemberDefinition @'
 [DllImport("user32.dll", SetLastError = true)]
 public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, int[] pvParam, uint fWinIni);
 [DllImport("user32.dll", SetLastError = true)]
