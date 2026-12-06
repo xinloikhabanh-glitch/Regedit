@@ -15,6 +15,7 @@
   },
   "build": {
     "appId": "com.yourname.mousekeyboardoptimizer",
+    "publish": null,
     "productName": "Mouse & Keyboard Optimizer",
     "directories": {
       "output": "dist",
