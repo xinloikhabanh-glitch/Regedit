@@ -1,13 +1,24 @@
-const { app, BrowserWindow, Menu, ipcMain, shell } = require('electron');
-const { execFile } = require('child_process');
+const { app, BrowserWindow, Menu, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
+
+const settings = require('./lib/settings');
+const store = require('./lib/store');
+const sys = require('./lib/system');
+const cleaner = require('./lib/cleaner');
+const startup = require('./lib/startup');
+const power = require('./lib/power');
+
+let win = null;
 
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 560,
-    height: 720,
-    resizable: false,
+  win = new BrowserWindow({
+    width: 900,
+    height: 700,
+    minWidth: 820,
+    minHeight: 600,
     title: 'Mouse & Keyboard Optimizer',
+    backgroundColor: '#0b0f1a',
     icon: path.join(__dirname, 'build', 'icon.ico'),
     webPreferences: {
       contextIsolation: true,
@@ -22,152 +33,129 @@ function createWindow() {
     if (url.startsWith('http://') || url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.on('closed', () => { win = null; });
   Menu.setApplicationMenu(null);
 }
 
-app.whenReady().then(() => {
-  createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-});
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-
-/* ================== chay PowerShell (chi sua HKCU, khong can quyen Administrator) ================== */
-function runPowerShell(script) {
-  return new Promise((resolve, reject) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      { windowsHide: true, timeout: 15000 },
-      (err, stdout, stderr) => {
-        if (err) { reject(new Error(stderr || err.message)); return; }
-        resolve(stdout.trim());
-      }
-    );
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => {
+    createWindow();
+    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
 }
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 
-// gioi han / lam tron gia tri nhan tu renderer truoc khi nhet vao script PowerShell,
-// tranh truong hop gia tri la rac hoac co ky tu la (du renderer la UI minh tu viet, van nen chac chan)
-function clampInt(v, min, max, def) {
-  const n = Math.round(Number(v));
-  if (!Number.isFinite(n)) return def;
-  return Math.min(max, Math.max(min, n));
-}
-
-const PS_NATIVE_TYPE = `
-if (-not ([System.Management.Automation.PSTypeName]'MKO.Native').Type) {
-  Add-Type -Namespace MKO -Name Native -MemberDefinition @'
-[DllImport("user32.dll", SetLastError = true)]
-public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, int[] pvParam, uint fWinIni);
-[DllImport("user32.dll", SetLastError = true)]
-public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
-[DllImport("user32.dll")]
-public static extern bool SetDoubleClickTime(uint n);
-'@
-}
-`;
-
-function buildApplyScript(s) {
-  // s da duoc clamp o ham applySettings() ben duoi, khong con nhan truc tiep tu renderer o day
-  return `
-$ErrorActionPreference = 'Stop'
-try {
-  New-Item -Path 'HKCU:\\Control Panel\\Mouse' -Force | Out-Null
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseSpeed -Value "${s.mouseSpeed}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseThreshold1 -Value "${s.th1}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseThreshold2 -Value "${s.th2}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseSensitivity -Value "${s.sensitivity}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name MouseHoverTime -Value "${s.hoverTime}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Mouse' -Name DoubleClickSpeed -Value "${s.doubleClick}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Keyboard' -Name KeyboardDelay -Value "${s.kbDelay}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Keyboard' -Name KeyboardSpeed -Value "${s.kbSpeed}"
-  Set-ItemProperty -Path 'HKCU:\\Control Panel\\Desktop' -Name MenuShowDelay -Value "${s.menuDelay}"
-
-  ${PS_NATIVE_TYPE}
-  $flags = 0x01 -bor 0x02  # SPIF_UPDATEINIFILE | SPIF_SENDCHANGE
-
-  [int[]]$mouseArr = @(${s.th1}, ${s.th2}, ${s.mouseSpeed})
-  [MKO.Native]::SystemParametersInfo(0x0004, 0, $mouseArr, $flags) | Out-Null          # SPI_SETMOUSE
-  [int[]]$sensArr = @(${s.sensitivity})
-  [MKO.Native]::SystemParametersInfo(0x0071, 0, $sensArr, $flags) | Out-Null           # SPI_SETMOUSESPEED
-  [int[]]$hoverArr = @(${s.hoverTime})
-  [MKO.Native]::SystemParametersInfo(0x6403, 0, $hoverArr, $flags) | Out-Null          # SPI_SETMOUSEHOVERTIME
-  [MKO.Native]::SystemParametersInfo(0x0017, [uint32]${s.kbDelay}, [IntPtr]::Zero, $flags) | Out-Null  # SPI_SETKEYBOARDDELAY
-  [MKO.Native]::SystemParametersInfo(0x000B, [uint32]${s.kbSpeed}, [IntPtr]::Zero, $flags) | Out-Null  # SPI_SETKEYBOARDSPEED
-  [MKO.Native]::SetDoubleClickTime([uint32]${s.doubleClick}) | Out-Null
-
-  Write-Output (@{ ok = $true } | ConvertTo-Json -Compress)
-} catch {
-  Write-Output (@{ ok = $false; error = $_.Exception.Message } | ConvertTo-Json -Compress)
-}
-`;
-}
-
-const DEFAULTS = {
-  mouseSpeed: 1, th1: 6, th2: 10, sensitivity: 10, hoverTime: 400,
-  doubleClick: 500, kbDelay: 1, kbSpeed: 31, menuDelay: 400
-};
-
-async function applySettings(raw) {
-  const s = {
-    mouseSpeed: raw.disableAcceleration ? 0 : 1,
-    th1: raw.disableAcceleration ? 0 : 6,
-    th2: raw.disableAcceleration ? 0 : 10,
-    sensitivity: clampInt(raw.sensitivity, 1, 20, 10),
-    hoverTime: clampInt(raw.hoverTime, 50, 400, 150),
-    doubleClick: clampInt(raw.doubleClick, 200, 900, 500),
-    kbDelay: clampInt(raw.kbDelay, 0, 3, 1),
-    kbSpeed: clampInt(raw.kbSpeed, 0, 31, 31),
-    menuDelay: clampInt(raw.menuDelay, 0, 400, 400)
-  };
-  const out = await runPowerShell(buildApplyScript(s));
-  return JSON.parse(out);
-}
-
-async function getCurrentSettings() {
-  const script = `
-$ErrorActionPreference = 'SilentlyContinue'
-function g($p,$n,$d){ $v = (Get-ItemProperty -Path $p -Name $n -ErrorAction SilentlyContinue).$n; if ($null -eq $v) { $d } else { $v } }
-$o = [ordered]@{
-  mouseSpeed  = [int](g 'HKCU:\\Control Panel\\Mouse' 'MouseSpeed' 1)
-  sensitivity = [int](g 'HKCU:\\Control Panel\\Mouse' 'MouseSensitivity' 10)
-  hoverTime   = [int](g 'HKCU:\\Control Panel\\Mouse' 'MouseHoverTime' 400)
-  doubleClick = [int](g 'HKCU:\\Control Panel\\Mouse' 'DoubleClickSpeed' 500)
-  kbDelay     = [int](g 'HKCU:\\Control Panel\\Keyboard' 'KeyboardDelay' 1)
-  kbSpeed     = [int](g 'HKCU:\\Control Panel\\Keyboard' 'KeyboardSpeed' 31)
-  menuDelay   = [int](g 'HKCU:\\Control Panel\\Desktop' 'MenuShowDelay' 400)
-}
-$o | ConvertTo-Json -Compress
-`;
-  const out = await runPowerShell(script);
-  const j = JSON.parse(out);
-  return {
-    disableAcceleration: j.mouseSpeed === 0,
-    sensitivity: j.sensitivity,
-    hoverTime: j.hoverTime,
-    doubleClick: j.doubleClick,
-    kbDelay: j.kbDelay,
-    kbSpeed: j.kbSpeed,
-    menuDelay: j.menuDelay
-  };
-}
-
-ipcMain.handle('mko:getCurrent', async () => {
-  try { return { ok: true, settings: await getCurrentSettings() }; }
+/* ============ IPC: moi handler tra ve { ok:true, ... } hoac { ok:false, error } ============ */
+const h = (ch, fn) => ipcMain.handle('mko:' + ch, async (_e, ...a) => {
+  try { return { ok: true, ...(await fn(...a)) }; }
   catch (e) { return { ok: false, error: e.message }; }
 });
 
-ipcMain.handle('mko:apply', async (_evt, raw) => {
-  try { const r = await applySettings(raw); return r; }
-  catch (e) { return { ok: false, error: e.message }; }
-});
-
-ipcMain.handle('mko:restoreDefaults', async () => {
+const HISTORY_MAX = 10;
+async function snapshot(label) {
   try {
-    const r = await applySettings({
-      disableAcceleration: false, sensitivity: DEFAULTS.sensitivity, hoverTime: DEFAULTS.hoverTime,
-      doubleClick: DEFAULTS.doubleClick, kbDelay: DEFAULTS.kbDelay, kbSpeed: DEFAULTS.kbSpeed, menuDelay: DEFAULTS.menuDelay
-    });
-    return r;
-  } catch (e) { return { ok: false, error: e.message }; }
+    const cur = await settings.getCurrent();
+    const d = store.load();
+    const last = d.history[d.history.length - 1];
+    if (last && JSON.stringify(last.settings) === JSON.stringify(cur)) return;
+    d.history.push({ at: Date.now(), label, settings: cur });
+    d.history = d.history.slice(-HISTORY_MAX);
+    store.save(d);
+  } catch { /* khong co snapshot thi van ap dung binh thuong */ }
+}
+
+// --- cai dat ---
+h('getCurrent', async () => ({ settings: await settings.getCurrent() }));
+
+h('apply', async (raw) => {
+  const s = settings.normalize(raw);
+  await snapshot('Trước khi áp dụng');
+  return settings.apply(s);
 });
+
+h('restoreDefaults', async () => {
+  await snapshot('Trước khi khôi phục mặc định');
+  return settings.apply({ ...settings.DEFAULTS });
+});
+
+h('undo', async () => {
+  const d = store.load();
+  const last = d.history.pop();
+  if (!last) throw new Error('Chưa có bản sao lưu nào để hoàn tác.');
+  await settings.apply(settings.normalize(last.settings));
+  store.save(d);
+  return { settings: await settings.getCurrent() };
+});
+
+h('history', async () => {
+  const d = store.load();
+  const last = d.history[d.history.length - 1];
+  return { count: d.history.length, last: last ? last.at : null };
+});
+
+// --- profile ---
+h('profiles:list', async () => {
+  const d = store.load();
+  const custom = Object.entries(d.profiles).map(([id, p]) => ({ id, name: p.name, settings: settings.normalize(p.settings), builtin: false }));
+  return { profiles: [...settings.BUILTIN_PROFILES.map((p) => ({ ...p, builtin: true })), ...custom] };
+});
+
+function saveCustom(name, s) {
+  name = String(name || '').trim().slice(0, 40);
+  if (!name) throw new Error('Hãy nhập tên profile.');
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const id = 'u_' + (slug || Date.now().toString(36));
+  const d = store.load();
+  d.profiles[id] = { name, settings: settings.normalize(s) };
+  store.save(d);
+  return { id, name };
+}
+h('profiles:save', async (name, s) => saveCustom(name, s));
+
+h('profiles:remove', async (id) => {
+  const d = store.load();
+  if (!String(id).startsWith('u_') || !d.profiles[id]) throw new Error('Không xoá được profile này.');
+  delete d.profiles[id];
+  store.save(d);
+  return {};
+});
+
+h('profiles:export', async (name, s) => {
+  const r = await dialog.showSaveDialog(win, {
+    defaultPath: `${String(name || 'profile').replace(/[^\w\- ]+/g, '_')}.mko.json`,
+    filters: [{ name: 'MKO profile', extensions: ['json'] }]
+  });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  fs.writeFileSync(r.filePath, JSON.stringify({ mko: 1, name, settings: settings.normalize(s) }, null, 2), 'utf8');
+  return { path: r.filePath };
+});
+
+h('profiles:import', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'MKO profile', extensions: ['json'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  const f = r.filePaths[0];
+  if (fs.statSync(f).size > 100 * 1024) throw new Error('File quá lớn, không phải profile hợp lệ.');
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  if (!j || typeof j.settings !== 'object') throw new Error('File không phải profile của app này.');
+  return saveCustom(j.name || path.basename(f, '.json'), j.settings);
+});
+
+// --- he thong ---
+h('sys:info', async () => ({ info: sys.info() }));
+h('sys:stats', async () => ({ stats: sys.stats() }));
+
+// --- don dep ---
+h('clean:scan', async () => ({ items: await cleaner.scan() }));
+h('clean:run', async (ids) => cleaner.run(Array.isArray(ids) ? ids.map(String) : []));
+
+// --- khoi dong ---
+h('startup:list', async () => startup.list());
+h('startup:toggle', async (name, enabled) => startup.toggle(name, !!enabled));
+
+// --- nguon ---
+h('power:list', async () => power.list());
+h('power:set', async (guid) => power.set(guid));
+h('power:ultimate', async () => power.addUltimate());

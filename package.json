@@ -1,7 +1,7 @@
 {
   "name": "mouse-keyboard-optimizer",
-  "version": "1.0.0",
-  "description": "Tối ưu cài đặt chuột & bàn phím cho Windows",
+  "version": "1.1.0",
+  "description": "Tối ưu chuột, bàn phím, game & hệ thống cho Windows",
   "main": "main.js",
   "author": "You",
   "license": "MIT",
@@ -15,7 +15,6 @@
   },
   "build": {
     "appId": "com.yourname.mousekeyboardoptimizer",
-    "publish": null,
     "productName": "Mouse & Keyboard Optimizer",
     "directories": {
       "output": "dist",
@@ -24,11 +23,17 @@
     "files": [
       "main.js",
       "preload.js",
+      "lib/**/*",
       "app/**/*"
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "build/icon.ico"
     },

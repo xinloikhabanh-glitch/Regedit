@@ -26,7 +26,7 @@ Thư mục gốc (`package.json`, `main.js`, `app/`...) là 1 ứng dụng Elect
 npm install
 npm run dist
 ```
-→ ra file `dist/MouseKeyboardOptimizer-Setup-1.0.0.exe` (có wizard: chọn thư mục cài, tạo shortcut
+→ ra file `dist/MouseKeyboardOptimizer-Setup-1.1.0.exe` (có wizard: chọn thư mục cài, tạo shortcut
 Desktop/Start Menu).
 
 Chạy thử không cần build:
@@ -34,14 +34,29 @@ Chạy thử không cần build:
 npm start
 ```
 
-### App làm được gì
+### App làm được gì (v1.1)
 
-- Đọc đúng cài đặt hiện tại của Windows khi mở app (không ghi đè mù quáng).
-- 6 thanh trượt + 1 checkbox: tắt gia tốc chuột, tốc độ con trỏ, độ trễ tooltip, tốc độ double-click,
-  độ trễ/tốc độ lặp phím, độ trễ mở menu.
-- Bấm **"Áp dụng ngay"**: ghi vào Registry (HKEY_CURRENT_USER, không cần Admin) **và** gọi thẳng API
-  `SystemParametersInfo` của Windows để áp dụng **tức thì**, không cần đăng xuất/khởi động lại.
-- Bấm **"Khôi phục mặc định Windows"**: trả về đúng giá trị gốc của Windows.
+**Tổng quan** — CPU/RAM theo thời gian thực, "Điểm tối ưu cho game" (8 tiêu chí) và nút áp dụng bộ đề xuất 1 chạm.
+
+**Chuột & Bàn phím**
+- Tắt gia tốc chuột, tốc độ con trỏ (hiển thị hệ số x), độ trễ tooltip, double-click, cuộn con lăn.
+- Độ trễ / tốc độ lặp phím, độ trễ menu.
+- Tắt popup Sticky / Filter / Toggle Keys (hết cảnh Shift 5 lần nhảy cửa sổ giữa trận game).
+- **Profile**: có sẵn FPS, Phản hồi nhanh (máy yếu), Văn phòng, Mặc định; lưu profile riêng, xuất/nhập file `.mko.json`.
+- **Hoàn tác**: tự sao lưu cài đặt trước mỗi lần áp dụng (giữ 10 bản gần nhất).
+
+**Game & Hệ thống** — bật Game Mode, tắt Game DVR (quay nền), tắt hiệu ứng trong suốt / hiệu ứng động cửa sổ, đổi Power plan (kèm thêm Ultimate Performance).
+
+**Dọn dẹp** — quét rồi mới dọn: %TEMP%, shader cache DirectX / NVIDIA, CrashDumps. Chỉ xoá file cũ hơn 1 giờ, bỏ qua file đang bị khoá.
+
+**Khởi động** — xem và bật/tắt app khởi động cùng Windows (giống Task Manager, không xoá gì).
+
+**Kiểm tra** — đo polling rate chuột (ước lượng) và tốc độ click (CPS).
+
+### Sửa lỗi so với v1.0
+- `SPI_SETMOUSESPEED` truyền sai kiểu tham số (con trỏ mảng thay vì giá trị) nên tốc độ con trỏ có thể không áp dụng đúng ngay.
+- Mã `SPI_SETMOUSEHOVERTIME` sai (0x6403 → 0x0067) nên độ trễ tooltip không áp dụng tức thì.
+- PowerShell giờ chạy qua file `.ps1` tạm thay vì `-Command`, tránh lỗi quoting / giới hạn độ dài.
 
 ### Về mặt an toàn/kỹ thuật
 

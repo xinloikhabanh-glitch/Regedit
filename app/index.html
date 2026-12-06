@@ -2,113 +2,149 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
 <title>Mouse &amp; Keyboard Optimizer</title>
-<style>
-  :root{--bg:#0b0f1a;--card:#141a2a;--acc:#6366f1;--txt:#e8ebf5;--mut:#8b93a8;--ok:#22c55e;--err:#ef4444}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;padding:20px}
-  h1{font-size:17px;margin:0 0 4px}
-  .sub{color:var(--mut);font-size:12px;margin:0 0 16px}
-  .card{background:var(--card);border:1px solid #1f273b;border-radius:12px;padding:14px 16px;margin-bottom:12px}
-  .row{display:flex;align-items:center;gap:12px;margin:10px 0}
-  .row label{flex:0 0 170px;font-size:13px}
-  input[type=range]{flex:1;accent-color:var(--acc)}
-  .val{flex:0 0 50px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
-  .chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px}
-  .chk input{width:16px;height:16px;accent-color:var(--acc)}
-  .btns{display:flex;gap:10px;margin-top:14px}
-  button{flex:1;padding:10px;border:0;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600}
-  #bApply{background:var(--acc);color:#fff}
-  #bRestore{background:#242b3f;color:var(--txt)}
-  button:disabled{opacity:.5;cursor:default}
-  #status{margin-top:10px;font-size:12px;min-height:16px}
-  #status.ok{color:var(--ok)} #status.err{color:var(--err)} #status.warn{color:#eab308}
-  .hint{color:var(--mut);font-size:11px;margin-top:2px}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Mouse &amp; Keyboard Optimizer</h1>
-  <p class="sub">Tối ưu cài đặt chuột &amp; bàn phím của Windows (áp dụng ngay, chỉ ảnh hưởng tài khoản hiện tại, không cần quyền Admin)</p>
+<div class="shell">
+  <nav class="side">
+    <div class="brand"><b>MK Optimizer</b><small>v1.1</small></div>
+    <button class="tab active" data-tab="overview">📊 Tổng quan</button>
+    <button class="tab" data-tab="input" data-form="1">🖱️ Chuột &amp; Phím</button>
+    <button class="tab" data-tab="game" data-form="1">🎮 Game &amp; Hệ thống</button>
+    <button class="tab" data-tab="clean">🧹 Dọn dẹp</button>
+    <button class="tab" data-tab="startup">🚀 Khởi động</button>
+    <button class="tab" data-tab="tools">🧪 Kiểm tra</button>
+  </nav>
 
-  <div class="card">
-    <div class="chk"><input type="checkbox" id="cDisableAccel"> Tắt gia tốc chuột ("Enhance pointer precision")</div>
-    <div class="hint">Khuyến nghị bật — giúp chuyển động chuột đồng nhất (1:1), rất quan trọng khi chơi game bắn súng.</div>
+  <main>
+    <!-- TONG QUAN -->
+    <section class="pane active" id="tab-overview">
+      <h2>Tổng quan</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Hệ thống</h3>
+          <div class="small mut" id="sysInfo">Đang đọc…</div>
+          <div class="meter"><span>CPU</span><div class="bar"><i id="bCpu"></i></div><b id="tCpu">–</b></div>
+          <div class="meter"><span>RAM</span><div class="bar"><i id="bRam"></i></div><b id="tRam">–</b></div>
+          <div class="small mut" id="tUp"></div>
+        </div>
+        <div class="card">
+          <h3>Điểm tối ưu cho game</h3>
+          <div class="score"><b id="score">–</b><span>/100</span></div>
+          <ul id="checks" class="checks"></ul>
+          <button id="bBoost" class="primary full">Áp dụng đề xuất cho game</button>
+        </div>
+      </div>
+    </section>
 
-    <div class="row"><label>Tốc độ con trỏ</label><input type="range" id="sSens" min="1" max="20" step="1"><span class="val" id="vSens"></span></div>
-    <div class="row"><label>Độ trễ tooltip (ms)</label><input type="range" id="sHover" min="50" max="400" step="10"><span class="val" id="vHover"></span></div>
-    <div class="row"><label>Tốc độ double-click (ms)</label><input type="range" id="sDbl" min="200" max="900" step="10"><span class="val" id="vDbl"></span></div>
-  </div>
+    <!-- CHUOT & PHIM -->
+    <section class="pane" id="tab-input">
+      <h2>Chuột &amp; Bàn phím</h2>
+      <div class="card profbar">
+        <select id="pSel"></select>
+        <button id="pLoad">Nạp</button>
+        <button id="pDel">Xoá</button>
+        <button id="pExp">Xuất file</button>
+        <button id="pImp">Nhập file</button>
+        <input id="pName" type="text" maxlength="40" placeholder="Tên profile mới…">
+        <button id="pSave">Lưu hiện tại</button>
+      </div>
 
-  <div class="card">
-    <div class="row"><label>Độ trễ lặp phím</label><input type="range" id="sKbDelay" min="0" max="3" step="1"><span class="val" id="vKbDelay"></span></div>
-    <div class="hint">0 = phản hồi nhanh nhất khi giữ phím, 3 = chậm nhất (mặc định Windows là 1).</div>
-    <div class="row"><label>Tốc độ lặp phím</label><input type="range" id="sKbSpeed" min="0" max="31" step="1"><span class="val" id="vKbSpeed"></span></div>
-    <div class="hint">0 = lặp chậm, 31 = lặp nhanh nhất (mặc định Windows là 31).</div>
-    <div class="row"><label>Độ trễ mở menu (ms)</label><input type="range" id="sMenu" min="0" max="400" step="10"><span class="val" id="vMenu"></span></div>
-  </div>
+      <div class="card">
+        <label class="chk"><input type="checkbox" data-k="disableAcceleration"> Tắt gia tốc chuột ("Enhance pointer precision")</label>
+        <div class="hint">Khuyến nghị bật — chuột di chuyển 1:1, rất quan trọng khi chơi game bắn súng.</div>
+        <div class="row"><label>Tốc độ con trỏ</label><input type="range" data-k="sensitivity" min="1" max="20"><span class="val"></span></div>
+        <div class="hint warn" id="sensWarn"></div>
+        <div class="row"><label>Độ trễ tooltip</label><input type="range" data-k="hoverTime" min="10" max="400" step="10"><span class="val"></span></div>
+        <div class="row"><label>Tốc độ double-click</label><input type="range" data-k="doubleClick" min="200" max="900" step="10"><span class="val"></span></div>
+        <div class="row"><label>Cuộn con lăn (dòng)</label><input type="range" data-k="wheelLines" min="1" max="20"><span class="val"></span></div>
+      </div>
 
-  <div class="btns">
-    <button id="bApply">Áp dụng ngay</button>
-    <button id="bRestore">Khôi phục mặc định Windows</button>
-  </div>
+      <div class="card">
+        <div class="row"><label>Độ trễ lặp phím</label><input type="range" data-k="kbDelay" min="0" max="3"><span class="val"></span></div>
+        <div class="row"><label>Tốc độ lặp phím</label><input type="range" data-k="kbSpeed" min="0" max="31"><span class="val"></span></div>
+        <div class="row"><label>Độ trễ mở menu</label><input type="range" data-k="menuDelay" min="0" max="400" step="10"><span class="val"></span></div>
+        <label class="chk"><input type="checkbox" data-k="noAccessibilityPopups"> Tắt popup Sticky / Filter / Toggle Keys</label>
+        <div class="hint">Không còn cửa sổ nhảy ra khi bấm Shift 5 lần hoặc giữ Shift phải 8 giây giữa trận game. Cần đăng nhập lại Windows mới có hiệu lực hoàn toàn.</div>
+      </div>
+    </section>
+
+    <!-- GAME & HE THONG -->
+    <section class="pane" id="tab-game">
+      <h2>Game &amp; Hệ thống</h2>
+      <div class="card">
+        <label class="chk"><input type="checkbox" data-k="gameMode"> Bật Windows Game Mode</label>
+        <div class="hint">Windows ưu tiên tài nguyên cho game đang chạy và hạn chế tác vụ nền.</div>
+        <label class="chk"><input type="checkbox" data-k="disableGameDVR"> Tắt Game DVR / quay nền của Xbox Game Bar</label>
+        <div class="hint">Giảm tải CPU/GPU và tình trạng tụt FPS do ghi hình nền.</div>
+        <label class="chk"><input type="checkbox" data-k="disableTransparency"> Tắt hiệu ứng trong suốt</label>
+        <div class="hint">Giảm tải GPU cho giao diện Windows — hữu ích với máy yếu / card onboard.</div>
+        <label class="chk"><input type="checkbox" data-k="disableAnimations"> Tắt hiệu ứng động của cửa sổ</label>
+        <div class="hint">Mở/đóng/thu nhỏ cửa sổ tức thì. Một phần cần đăng nhập lại mới có hiệu lực.</div>
+      </div>
+
+      <div class="card">
+        <h3>Chế độ nguồn (Power plan)</h3>
+        <div class="inline">
+          <select id="wSel"></select>
+          <button id="wSet">Kích hoạt</button>
+          <button id="wUlt">Thêm Ultimate Performance</button>
+        </div>
+        <div class="hint">Với laptop, High/Ultimate Performance làm máy nóng và hao pin hơn. Áp dụng ngay, không cần bấm "Áp dụng".</div>
+      </div>
+    </section>
+
+    <!-- DON DEP -->
+    <section class="pane" id="tab-clean">
+      <h2>Dọn dẹp</h2>
+      <div class="card">
+        <div class="hint">Chỉ xoá file cũ hơn 1 giờ trong các thư mục cache/tạm của tài khoản hiện tại. File đang bị chương trình khác dùng sẽ tự động được bỏ qua.</div>
+        <div id="cleanList" class="list"></div>
+        <div class="btns">
+          <button id="cScan">Quét lại</button>
+          <button id="cRun" class="primary" disabled>Dọn các mục đã chọn</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHOI DONG -->
+    <section class="pane" id="tab-startup">
+      <h2>Ứng dụng khởi động cùng Windows</h2>
+      <div class="card">
+        <div class="hint">Tắt bớt app không cần để máy lên nhanh hơn. Chỉ bật/tắt (giống Task Manager), không xoá gì và không cần quyền Admin.</div>
+        <div id="startList" class="list"></div>
+        <div class="btns"><button id="sRefresh">Tải lại</button></div>
+      </div>
+    </section>
+
+    <!-- KIEM TRA -->
+    <section class="pane" id="tab-tools">
+      <h2>Kiểm tra</h2>
+      <div class="card">
+        <h3>Polling rate chuột (ước lượng)</h3>
+        <div class="pad" id="pollPad">Di chuột liên tục (xoay tròn nhanh) trong khung này</div>
+        <div class="stats"><div><b id="hzNow">0</b><small>Hz hiện tại</small></div><div><b id="hzPeak">0</b><small>Hz cao nhất</small></div><button id="hzReset">Đặt lại</button></div>
+      </div>
+      <div class="card">
+        <h3>Kiểm tra tốc độ click (CPS)</h3>
+        <div class="pad" id="cpsPad">Bấm chuột liên tục trong 5 giây — lần click đầu tiên sẽ bắt đầu tính giờ</div>
+        <div class="stats"><div><b id="cpsVal">0.0</b><small>CPS</small></div><div><b id="cpsCount">0</b><small>Lần click</small></div><div><b id="cpsLeft">5.0</b><small>Giây còn lại</small></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<footer class="foot">
   <div id="status"></div>
-
-<script>
-const $=s=>document.querySelector(s);
-const pairs=[['sSens','vSens'],['sHover','vHover'],['sDbl','vDbl'],['sKbDelay','vKbDelay'],['sKbSpeed','vKbSpeed'],['sMenu','vMenu']];
-function syncLabels(){pairs.forEach(([s,v])=>{$('#'+v).textContent=$('#'+s).value})}
-pairs.forEach(([s])=>$('#'+s).addEventListener('input',syncLabels));
-
-function setStatus(t,cls){const e=$('#status');e.textContent=t||'';e.className=cls||''}
-function setBusy(b){$('#bApply').disabled=b;$('#bRestore').disabled=b}
-
-function readForm(){
-  return{
-    disableAcceleration:$('#cDisableAccel').checked,
-    sensitivity:Number($('#sSens').value),
-    hoverTime:Number($('#sHover').value),
-    doubleClick:Number($('#sDbl').value),
-    kbDelay:Number($('#sKbDelay').value),
-    kbSpeed:Number($('#sKbSpeed').value),
-    menuDelay:Number($('#sMenu').value)
-  };
-}
-function fillForm(s){
-  $('#cDisableAccel').checked=!!s.disableAcceleration;
-  $('#sSens').value=s.sensitivity;$('#sHover').value=s.hoverTime;$('#sDbl').value=s.doubleClick;
-  $('#sKbDelay').value=s.kbDelay;$('#sKbSpeed').value=s.kbSpeed;$('#sMenu').value=s.menuDelay;
-  syncLabels();
-}
-
-(async()=>{
-  setStatus('Đang đọc cài đặt hiện tại…','warn');
-  const r=await window.mko.getCurrent();
-  if(r.ok){fillForm(r.settings);setStatus('Đã tải cài đặt hiện tại.','ok')}
-  else{fillForm({disableAcceleration:false,sensitivity:10,hoverTime:400,doubleClick:500,kbDelay:1,kbSpeed:31,menuDelay:400});setStatus('Không đọc được cài đặt hiện tại, đang hiện giá trị mặc định: '+r.error,'err')}
-})();
-
-$('#bApply').addEventListener('click',async()=>{
-  setBusy(true);setStatus('Đang áp dụng…','warn');
-  try{
-    const r=await window.mko.apply(readForm());
-    if(r.ok)setStatus('Đã áp dụng thành công — có hiệu lực ngay, không cần khởi động lại.','ok');
-    else setStatus('Lỗi khi áp dụng: '+r.error,'err');
-  }catch(e){setStatus('Lỗi: '+e.message,'err')}
-  finally{setBusy(false)}
-});
-
-$('#bRestore').addEventListener('click',async()=>{
-  setBusy(true);setStatus('Đang khôi phục mặc định…','warn');
-  try{
-    const r=await window.mko.restoreDefaults();
-    if(r.ok){
-      const cur=await window.mko.getCurrent();
-      if(cur.ok)fillForm(cur.settings);
-      setStatus('Đã khôi phục về mặc định Windows.','ok');
-    } else setStatus('Lỗi khi khôi phục: '+r.error,'err');
-  }catch(e){setStatus('Lỗi: '+e.message,'err')}
-  finally{setBusy(false)}
-});
-</script>
+  <div class="actions" id="actions" hidden>
+    <span id="dirty" class="dirty" hidden>● Chưa áp dụng</span>
+    <button id="bUndo" disabled>↩ Hoàn tác</button>
+    <button id="bRestore">Mặc định Windows</button>
+    <button id="bApply" class="primary">Áp dụng ngay</button>
+  </div>
+</footer>
+<script src="app.js"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ git push -u origin main
 1. Tạo repo trống mới trên GitHub.
 2. Add file → Upload files.
 3. Mở thư mục `mk-optimizer` đã giải nén ra, kéo **toàn bộ các mục bên trong nó** (package.json,
-   main.js, preload.js, app/, build/, reg/, .github/, README.md) thả vào khung upload — kéo từng
+   main.js, preload.js, lib/, app/, build/, reg/, .github/, README.md) thả vào khung upload — kéo từng
    mục trong `mk-optimizer`, đừng kéo cả thư mục `mk-optimizer` bao ngoài.
 4. Commit changes.
 
