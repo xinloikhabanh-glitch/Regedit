@@ -1,0 +1,30 @@
+Windows Registry Editor Version 5.00
+
+; ===================================================================
+;  Toi uu chuot & ban phim — tat gia toc chuot (Enhance pointer precision),
+;  tang toc do phan hoi ban phim, giam do tre tooltip/double-click.
+;  Chi doi cai dat cua TAI KHOAN WINDOWS HIEN TAI (HKEY_CURRENT_USER),
+;  KHONG can quyen Administrator, KHONG dong mem ai khac tren may.
+; ===================================================================
+
+[HKEY_CURRENT_USER\Control Panel\Mouse]
+; Tat "Enhance pointer precision" (gia toc chuot) — chuan "flat sensitivity" nhieu game thu dung
+"MouseSpeed"="0"
+"MouseThreshold1"="0"
+"MouseThreshold2"="0"
+; Toc do con tro giua (6/11 nac mac dinh Windows) — khuyen nghi khi da tat gia toc o tren
+"MouseSensitivity"="10"
+; Giam thoi gian cho hien tooltip (mac dinh 400ms) de phan hoi nhanh hon
+"MouseHoverTime"="150"
+; Toc do double-click (mac dinh 500ms) — giu nguyen mac dinh, khong doi qua nhanh de tranh click nham
+"DoubleClickSpeed"="400"
+
+[HKEY_CURRENT_USER\Control Panel\Keyboard]
+; Do tre truoc khi lap lai phim khi giu (0=nhanh nhat, 3=cham nhat mac dinh Windows la 1)
+"KeyboardDelay"="0"
+; Toc do lap lai phim khi giu (0=cham nhat, 31=nhanh nhat, mac dinh la 31 nen giu nguyen)
+"KeyboardSpeed"="31"
+
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+; Giam do tre khi hover de mo menu con (mac dinh 400ms)
+"MenuShowDelay"="0"

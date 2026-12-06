@@ -1,0 +1,21 @@
+Windows Registry Editor Version 5.00
+
+; ===================================================================
+;  Khoi phuc lai dung cai dat MAC DINH CUA WINDOWS cho chuot/ban phim,
+;  phong khi ban muon tra ve nhu truoc khi dung file Toi-uu-chuot-ban-phim.reg
+; ===================================================================
+
+[HKEY_CURRENT_USER\Control Panel\Mouse]
+"MouseSpeed"="1"
+"MouseThreshold1"="6"
+"MouseThreshold2"="10"
+"MouseSensitivity"="10"
+"MouseHoverTime"="400"
+"DoubleClickSpeed"="500"
+
+[HKEY_CURRENT_USER\Control Panel\Keyboard]
+"KeyboardDelay"="1"
+"KeyboardSpeed"="31"
+
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"MenuShowDelay"="400"

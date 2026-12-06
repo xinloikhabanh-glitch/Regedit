@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mouse &amp; Keyboard Optimizer</title>
+<style>
+  :root{--bg:#0b0f1a;--card:#141a2a;--acc:#6366f1;--txt:#e8ebf5;--mut:#8b93a8;--ok:#22c55e;--err:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,Segoe UI,Arial,sans-serif;padding:20px}
+  h1{font-size:17px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:12px;margin:0 0 16px}
+  .card{background:var(--card);border:1px solid #1f273b;border-radius:12px;padding:14px 16px;margin-bottom:12px}
+  .row{display:flex;align-items:center;gap:12px;margin:10px 0}
+  .row label{flex:0 0 170px;font-size:13px}
+  input[type=range]{flex:1;accent-color:var(--acc)}
+  .val{flex:0 0 50px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px}
+  .chk input{width:16px;height:16px;accent-color:var(--acc)}
+  .btns{display:flex;gap:10px;margin-top:14px}
+  button{flex:1;padding:10px;border:0;border-radius:8px;font-size:13px;cursor:pointer;font-weight:600}
+  #bApply{background:var(--acc);color:#fff}
+  #bRestore{background:#242b3f;color:var(--txt)}
+  button:disabled{opacity:.5;cursor:default}
+  #status{margin-top:10px;font-size:12px;min-height:16px}
+  #status.ok{color:var(--ok)} #status.err{color:var(--err)} #status.warn{color:#eab308}
+  .hint{color:var(--mut);font-size:11px;margin-top:2px}
+</style>
+</head>
+<body>
+  <h1>Mouse &amp; Keyboard Optimizer</h1>
+  <p class="sub">Tối ưu cài đặt chuột &amp; bàn phím của Windows (áp dụng ngay, chỉ ảnh hưởng tài khoản hiện tại, không cần quyền Admin)</p>
+
+  <div class="card">
+    <div class="chk"><input type="checkbox" id="cDisableAccel"> Tắt gia tốc chuột ("Enhance pointer precision")</div>
+    <div class="hint">Khuyến nghị bật — giúp chuyển động chuột đồng nhất (1:1), rất quan trọng khi chơi game bắn súng.</div>
+
+    <div class="row"><label>Tốc độ con trỏ</label><input type="range" id="sSens" min="1" max="20" step="1"><span class="val" id="vSens"></span></div>
+    <div class="row"><label>Độ trễ tooltip (ms)</label><input type="range" id="sHover" min="50" max="400" step="10"><span class="val" id="vHover"></span></div>
+    <div class="row"><label>Tốc độ double-click (ms)</label><input type="range" id="sDbl" min="200" max="900" step="10"><span class="val" id="vDbl"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><label>Độ trễ lặp phím</label><input type="range" id="sKbDelay" min="0" max="3" step="1"><span class="val" id="vKbDelay"></span></div>
+    <div class="hint">0 = phản hồi nhanh nhất khi giữ phím, 3 = chậm nhất (mặc định Windows là 1).</div>
+    <div class="row"><label>Tốc độ lặp phím</label><input type="range" id="sKbSpeed" min="0" max="31" step="1"><span class="val" id="vKbSpeed"></span></div>
+    <div class="hint">0 = lặp chậm, 31 = lặp nhanh nhất (mặc định Windows là 31).</div>
+    <div class="row"><label>Độ trễ mở menu (ms)</label><input type="range" id="sMenu" min="0" max="400" step="10"><span class="val" id="vMenu"></span></div>
+  </div>
+
+  <div class="btns">
+    <button id="bApply">Áp dụng ngay</button>
+    <button id="bRestore">Khôi phục mặc định Windows</button>
+  </div>
+  <div id="status"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const pairs=[['sSens','vSens'],['sHover','vHover'],['sDbl','vDbl'],['sKbDelay','vKbDelay'],['sKbSpeed','vKbSpeed'],['sMenu','vMenu']];
+function syncLabels(){pairs.forEach(([s,v])=>{$('#'+v).textContent=$('#'+s).value})}
+pairs.forEach(([s])=>$('#'+s).addEventListener('input',syncLabels));
+
+function setStatus(t,cls){const e=$('#status');e.textContent=t||'';e.className=cls||''}
+function setBusy(b){$('#bApply').disabled=b;$('#bRestore').disabled=b}
+
+function readForm(){
+  return{
+    disableAcceleration:$('#cDisableAccel').checked,
+    sensitivity:Number($('#sSens').value),
+    hoverTime:Number($('#sHover').value),
+    doubleClick:Number($('#sDbl').value),
+    kbDelay:Number($('#sKbDelay').value),
+    kbSpeed:Number($('#sKbSpeed').value),
+    menuDelay:Number($('#sMenu').value)
+  };
+}
+function fillForm(s){
+  $('#cDisableAccel').checked=!!s.disableAcceleration;
+  $('#sSens').value=s.sensitivity;$('#sHover').value=s.hoverTime;$('#sDbl').value=s.doubleClick;
+  $('#sKbDelay').value=s.kbDelay;$('#sKbSpeed').value=s.kbSpeed;$('#sMenu').value=s.menuDelay;
+  syncLabels();
+}
+
+(async()=>{
+  setStatus('Đang đọc cài đặt hiện tại…','warn');
+  const r=await window.mko.getCurrent();
+  if(r.ok){fillForm(r.settings);setStatus('Đã tải cài đặt hiện tại.','ok')}
+  else{fillForm({disableAcceleration:false,sensitivity:10,hoverTime:400,doubleClick:500,kbDelay:1,kbSpeed:31,menuDelay:400});setStatus('Không đọc được cài đặt hiện tại, đang hiện giá trị mặc định: '+r.error,'err')}
+})();
+
+$('#bApply').addEventListener('click',async()=>{
+  setBusy(true);setStatus('Đang áp dụng…','warn');
+  try{
+    const r=await window.mko.apply(readForm());
+    if(r.ok)setStatus('Đã áp dụng thành công — có hiệu lực ngay, không cần khởi động lại.','ok');
+    else setStatus('Lỗi khi áp dụng: '+r.error,'err');
+  }catch(e){setStatus('Lỗi: '+e.message,'err')}
+  finally{setBusy(false)}
+});
+
+$('#bRestore').addEventListener('click',async()=>{
+  setBusy(true);setStatus('Đang khôi phục mặc định…','warn');
+  try{
+    const r=await window.mko.restoreDefaults();
+    if(r.ok){
+      const cur=await window.mko.getCurrent();
+      if(cur.ok)fillForm(cur.settings);
+      setStatus('Đã khôi phục về mặc định Windows.','ok');
+    } else setStatus('Lỗi khi khôi phục: '+r.error,'err');
+  }catch(e){setStatus('Lỗi: '+e.message,'err')}
+  finally{setBusy(false)}
+});
+</script>
+</body>
+</html>

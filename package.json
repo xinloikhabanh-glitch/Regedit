@@ -1,0 +1,46 @@
+{
+  "name": "mouse-keyboard-optimizer",
+  "version": "1.0.0",
+  "description": "Tối ưu cài đặt chuột & bàn phím cho Windows",
+  "main": "main.js",
+  "author": "You",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.yourname.mousekeyboardoptimizer",
+    "productName": "Mouse & Keyboard Optimizer",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mouse Keyboard Optimizer",
+      "runAfterFinish": true,
+      "artifactName": "MouseKeyboardOptimizer-Setup-${version}.${ext}"
+    }
+  }
+}
