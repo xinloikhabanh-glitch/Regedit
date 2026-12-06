@@ -1,0 +1,28 @@
+name: Build Windows .exe (Mouse & Keyboard Optimizer)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cài dependencies
+        run: npm install
+
+      - name: Build .exe (electron-builder, NSIS wizard)
+        run: npm run dist
+
+      - name: Tải artifact lên (file .exe cài đặt)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MouseKeyboardOptimizer-Windows-installer
+          path: dist/*.exe
