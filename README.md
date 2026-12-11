@@ -26,7 +26,7 @@ Thư mục gốc (`package.json`, `main.js`, `app/`...) là 1 ứng dụng Elect
 npm install
 npm run dist
 ```
-→ ra file `dist/MouseKeyboardOptimizer-Setup-1.4.0.exe` (có wizard: chọn thư mục cài, tạo shortcut
+→ ra file `dist/MouseKeyboardOptimizer-Setup-1.6.0.exe` (có wizard: chọn thư mục cài, tạo shortcut
 Desktop/Start Menu).
 
 Chạy thử không cần build:
@@ -52,6 +52,24 @@ npm start
 **Khởi động** — xem và bật/tắt app khởi động cùng Windows (giống Task Manager, không xoá gì).
 
 **Kiểm tra** — đo polling rate chuột (ước lượng) và tốc độ click (CPS).
+
+### Mới trong v1.6 — Game tự động & kiểm tra phần cứng
+
+**Tab 🎯 Game tự động**
+- **Tự đổi cấu hình theo game**: thêm game (chọn từ ứng dụng đang chạy hoặc file `.exe`) và gán profile cho từng game.
+  Mở game → app tự áp dụng profile (vd. FPS: tắt gia tốc, phím nhạy nhất). Đóng game → **tự trả về đúng cài đặt
+  trước khi chơi**. Chạy nền ở khay hệ thống, kiểm tra mỗi 4 giây. Nhiều game cùng lúc, tắt tính năng hoặc thoát
+  app khi đang chơi đều được trả lại đúng cài đặt gốc. Cấu hình "chính" của bạn (dùng khi bật máy) không bị đổi.
+- **Ưu tiên CPU cho game**: đặt mức Cao / Cao hơn bình thường mỗi lần game mở (không cần Admin). Nên để "Không đổi"
+  với game có anti-cheat mạnh (Vanguard, FACEIT…).
+- **Tắt Fullscreen Optimizations cho từng game** (ghi vào `HKCU`, riêng cho file `.exe` đó, tắt đi là trả lại như cũ).
+- Khi bật "Tự động áp dụng khi khởi động Windows" và có game trong danh sách, app khởi động ẩn vào khay thay vì thoát.
+
+**Tab 🧪 Kiểm tra**
+- **Phát hiện chuột click đúp lỗi (chatter)**: đếm cặp click cách nhau dưới 40 ms cho từng nút trái/giữa/phải.
+- **Kiểm tra bàn phím**: số phím giữ cùng lúc tối đa và phát hiện phím "dội" (nhả rồi nhận lại dưới 25 ms).
+
+Ngoài ra bỏ các `style=""` nội tuyến bị CSP của app chặn; script `dist` dùng `--publish never`.
 
 ### Mới trong v1.4 — tinh chỉnh sâu hơn (tầng driver/hệ thống, cần quyền Admin)
 

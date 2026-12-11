@@ -9,6 +9,8 @@ const cleaner = require('./lib/cleaner');
 const startup = require('./lib/startup');
 const power = require('./lib/power');
 const advanced = require('./lib/advanced');
+const gamesLib = require('./lib/games');
+const { createWatcher } = require('./lib/watcher');
 
 let win = null;
 let tray = null;
@@ -68,7 +70,7 @@ function rebuildTrayMenu() {
       }
     },
     { type: 'separator' },
-    { label: 'Thoát', click: () => { isQuitting = true; app.quit(); } }
+    { label: 'Thoát', click: async () => { isQuitting = true; try { await watcher.restoreNow(); } catch { /* bo qua */ } app.quit(); } }
   ]));
 }
 function notifySettingsChanged() { try { if (win) win.webContents.send('mko:settings-changed'); } catch { /* cua so co the chua san sang */ } }
@@ -87,11 +89,13 @@ if (!app.requestSingleInstanceLock()) {
         const d = store.load();
         if (d.lastApplied) await settings.apply(settings.normalize(d.lastApplied));
       } catch { /* im lang bo qua, khong lam gian doan luc dang nhap Windows */ }
-      app.quit();
-      return;
+      // Co game can theo doi -> o lai chay nen (khay he thong) de tu doi cau hinh khi mo game
+      const dd = store.load();
+      if (!(dd.gamesEnabled && dd.games.length)) { app.quit(); return; }
     }
     createWindow();
     createTray();
+    scheduleWatcher();
     if (!globalShortcut.register('CommandOrControl+Alt+M', quickToggleAcceleration)) {
       console.error('Khong dang ky duoc phim tat Ctrl+Alt+M (co the da bi app khac dung).');
     }
@@ -119,6 +123,34 @@ async function snapshot(label) {
     d.history = d.history.slice(-HISTORY_MAX);
     store.save(d);
   } catch { /* khong co snapshot thi van ap dung binh thuong */ }
+}
+
+/* ============ GAME TU DONG: nhan dien game dang chay -> doi profile / uu tien CPU, dong game -> tra lai ============ */
+function findProfile(id) {
+  const b = settings.BUILTIN_PROFILES.find((p) => p.id === id);
+  if (b) return { name: b.name, settings: settings.normalize(b.settings) };
+  const c = store.load().profiles[id];
+  return c ? { name: c.name, settings: settings.normalize(c.settings) } : null;
+}
+function notifyGamesChanged() { try { if (win) win.webContents.send('mko:games-changed'); } catch { /* cua so chua san sang */ } }
+const watcher = createWatcher({
+  getGames: () => { const d = store.load(); return d.gamesEnabled ? d.games : []; },
+  getProfile: findProfile,
+  getCurrent: () => settings.getCurrent(),
+  apply: (s) => settings.apply(settings.normalize(s)), // khong dung rememberLastApplied: cau hinh "chinh" cua ban khong bi doi
+  setPriority: gamesLib.setPriority,
+  notify: (msg) => { balloon(msg); notifySettingsChanged(); notifyGamesChanged(); }
+});
+let watchTimer = null;
+async function watchTick() { try { await watcher.tick(await gamesLib.listProcesses()); notifyGamesChanged(); } catch { /* tasklist loi thi thu lai o nhip sau */ } }
+function scheduleWatcher() {
+  const d = store.load();
+  const want = d.gamesEnabled && d.games.length > 0;
+  if (want && !watchTimer) { watchTimer = setInterval(watchTick, 4000); watchTick(); }
+  else if (!want) {
+    if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+    watcher.tick([]).catch(() => {}); // khong con game nao de theo doi: tra lai cai dat neu dang trong phien choi
+  }
 }
 
 // --- cai dat ---
@@ -266,6 +298,57 @@ h('advanced:get', async () => {
 h('advanced:setBuffers', async (mouse, keyboard) => ({ buffers: await advanced.setBufferSizes(mouse, keyboard) }));
 h('advanced:setNetwork', async (enabled) => ({ network: (await advanced.setNetworkTweak(enabled)).enabled }));
 
+// --- game tu dong ---
+const newGameId = () => 'g_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function gameView(d) { const act = new Set(watcher.activeIds()); return d.games.map((g) => ({ ...g, running: act.has(g.id) })); }
+function addGameFromPath(p) {
+  const v = gamesLib.validateExe(p);
+  const d = store.load();
+  const dup = d.games.find((g) => g.exe === v.exe);
+  if (dup) throw new Error(`"${dup.name}" đã có trong danh sách.`);
+  const g = { id: newGameId(), name: v.name, exe: v.exe, path: v.path, profileId: 'fps', priority: 'none', fsoOff: false };
+  d.games.push(g); store.save(d); scheduleWatcher();
+  return { game: g };
+}
+h('games:list', async () => { const d = store.load(); return { enabled: d.gamesEnabled, games: gameView(d) }; });
+h('games:setEnabled', async (on) => { const d = store.load(); d.gamesEnabled = !!on; store.save(d); scheduleWatcher(); return { enabled: d.gamesEnabled }; });
+h('games:running', async () => ({ apps: await gamesLib.running() }));
+h('games:addPath', async (p) => addGameFromPath(p));
+h('games:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Chọn file .exe của game', properties: ['openFile'], filters: [{ name: 'Ứng dụng', extensions: ['exe'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  return addGameFromPath(r.filePaths[0]);
+});
+h('games:update', async (id, patch) => {
+  patch = patch && typeof patch === 'object' ? patch : {};
+  const d = store.load();
+  const g = d.games.find((x) => x.id === id);
+  if (!g) throw new Error('Không tìm thấy game này.');
+  if ('profileId' in patch) {
+    if (patch.profileId !== null && !findProfile(String(patch.profileId))) throw new Error('Profile không tồn tại.');
+    g.profileId = patch.profileId === null ? null : String(patch.profileId);
+  }
+  if ('priority' in patch) {
+    if (!gamesLib.PRIORITIES.includes(patch.priority)) throw new Error('Mức ưu tiên không hợp lệ.');
+    g.priority = patch.priority;
+  }
+  if ('fsoOff' in patch) {
+    const want = patch.fsoOff === true;
+    await gamesLib.setFso(g.path, want); // loi (vd. khong ghi duoc registry) se bao ra, khong luu trang thai sai
+    g.fsoOff = want;
+  }
+  store.save(d); scheduleWatcher();
+  return { game: g };
+});
+h('games:remove', async (id) => {
+  const d = store.load();
+  const g = d.games.find((x) => x.id === id);
+  if (!g) throw new Error('Không tìm thấy game này.');
+  if (g.fsoOff) { try { await gamesLib.setFso(g.path, false); } catch { /* bo qua: chi la co tuong thich */ } }
+  d.games = d.games.filter((x) => x.id !== id); store.save(d); scheduleWatcher();
+  return {};
+});
+
 // --- sao luu / khoi phuc toan bo du lieu app (profile + lich su + cau hinh ap dung gan nhat) ---
 h('backup:export', async () => {
   const d = store.load();
@@ -289,8 +372,11 @@ h('backup:import', async () => {
   store.save({
     profiles: j.profiles && typeof j.profiles === 'object' ? j.profiles : {},
     history: Array.isArray(j.history) ? j.history : [],
-    lastApplied: j.lastApplied && typeof j.lastApplied === 'object' ? j.lastApplied : null
+    lastApplied: j.lastApplied && typeof j.lastApplied === 'object' ? j.lastApplied : null,
+    games: Array.isArray(j.games) ? j.games.filter((g) => g && typeof g.id === 'string' && typeof g.exe === 'string' && typeof g.path === 'string') : [],
+    gamesEnabled: j.gamesEnabled !== false
   });
+  scheduleWatcher();
   return {};
 });
 

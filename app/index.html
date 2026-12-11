@@ -9,10 +9,11 @@
 <body>
 <div class="shell">
   <nav class="side">
-    <div class="brand"><b>MK Optimizer</b><small>v1.4</small></div>
+    <div class="brand"><b>MK Optimizer</b><small>v1.6</small></div>
     <button class="tab active" data-tab="overview">📊 Tổng quan</button>
     <button class="tab" data-tab="input" data-form="1">🖱️ Chuột &amp; Phím</button>
     <button class="tab" data-tab="game" data-form="1">🎮 Game &amp; Hệ thống</button>
+    <button class="tab" data-tab="games">🎯 Game tự động</button>
     <button class="tab" data-tab="clean">🧹 Dọn dẹp</button>
     <button class="tab" data-tab="startup">🚀 Khởi động</button>
     <button class="tab" data-tab="tools">🧪 Kiểm tra</button>
@@ -41,7 +42,7 @@
 
       <div class="card">
         <h3>Duy trì &amp; chẩn đoán</h3>
-        <label class="chk" style="margin-top:0"><input type="checkbox" id="cAutostart"> Tự động áp dụng lại cấu hình này mỗi khi khởi động Windows</label>
+        <label class="chk first"><input type="checkbox" id="cAutostart"> Tự động áp dụng lại cấu hình này mỗi khi khởi động Windows</label>
         <div class="hint">App sẽ tự chạy ẩn (không hiện cửa sổ) lúc đăng nhập Windows để áp lại đúng cấu hình bạn vừa áp dụng gần nhất, phòng khi Windows Update hoặc 1 chương trình khác ghi đè cài đặt.</div>
         <button id="bReport">📄 Xuất báo cáo chẩn đoán (.txt)</button>
         <div class="hint">Gồm thông tin máy, cài đặt hiện tại, chế độ nguồn và danh sách khởi động — tiện để lưu lại hoặc gửi cho người khác xem giúp.</div>
@@ -114,6 +115,28 @@
       </div>
     </section>
 
+
+    <!-- GAME TU DONG -->
+    <section class="pane" id="tab-games">
+      <h2>Game tự động</h2>
+      <div class="card">
+        <label class="chk first"><input type="checkbox" id="gEnabled"> Tự nhận diện game đang chạy và đổi cấu hình</label>
+        <div class="hint">Khi mở game trong danh sách, app tự áp dụng profile bạn chọn (vd. FPS: tắt gia tốc, phím nhạy nhất…). Đóng game là cấu hình <b>tự trả về đúng như trước khi chơi</b>. Cần để app chạy nền ở khay hệ thống — bật "Tự động áp dụng… khi khởi động Windows" ở tab Tổng quan để app luôn sẵn sàng.</div>
+        <div class="btns">
+          <button id="gPickRun" class="primary">+ Chọn từ ứng dụng đang chạy</button>
+          <button id="gAdd">+ Thêm file .exe…</button>
+        </div>
+        <div id="gRunning" class="list" hidden></div>
+      </div>
+      <div id="gList"></div>
+      <div class="card">
+        <h3>Giải thích các tuỳ chọn</h3>
+        <div class="hint"><b>Profile</b>: cấu hình chuột/phím áp dụng khi game chạy (chọn trong danh sách profile ở tab Chuột &amp; Phím).</div>
+        <div class="hint"><b>Ưu tiên CPU</b>: tăng độ ưu tiên tiến trình game mỗi lần mở (ngay khi game chạy, không cần Admin). Nên để "Không đổi" với game có anti-cheat mạnh (Vanguard, FACEIT…) vì chúng có thể phản ứng với việc đổi từ bên ngoài.</div>
+        <div class="hint"><b>Tắt Fullscreen Optimizations</b>: bắt game toàn màn hình chạy kiểu "độc quyền" thật sự, một số game giảm được độ trễ đầu vào/giật hình. Áp dụng riêng cho file .exe này, có hiệu lực ở lần mở game kế tiếp, tắt đi là trả lại như cũ.</div>
+      </div>
+    </section>
+
     <!-- DON DEP -->
     <section class="pane" id="tab-clean">
       <h2>Dọn dẹp</h2>
@@ -150,6 +173,34 @@
         <div class="pad" id="cpsPad">Bấm chuột liên tục trong 5 giây — lần click đầu tiên sẽ bắt đầu tính giờ</div>
         <div class="stats"><div><b id="cpsVal">0.0</b><small>CPS</small></div><div><b id="cpsCount">0</b><small>Lần click</small></div><div><b id="cpsLeft">5.0</b><small>Giây còn lại</small></div></div>
       </div>
+
+      <div class="card">
+        <h3>Phát hiện chuột bị click đúp lỗi (chatter)</h3>
+        <div class="hint first-hint">Công tắc chuột mòn thường tự nhận 2 click chỉ cách nhau vài ms dù bạn chỉ bấm 1 lần. Hãy bấm <b>chậm, từng cái một</b> mỗi nút ~30–50 lần.</div>
+        <div class="pad" id="chPad">Bấm chuột trái / giữa / phải chậm rãi trong khung này</div>
+        <table class="tbl">
+          <tr><th>Nút</th><th>Số click</th><th>Nghi lỗi (&lt;40 ms)</th><th>Khoảng cách nhỏ nhất</th></tr>
+          <tr><td>Trái</td><td id="chN0">0</td><td id="chB0">0</td><td id="chM0">–</td></tr>
+          <tr><td>Giữa</td><td id="chN1">0</td><td id="chB1">0</td><td id="chM1">–</td></tr>
+          <tr><td>Phải</td><td id="chN2">0</td><td id="chB2">0</td><td id="chM2">–</td></tr>
+        </table>
+        <div class="stats"><div id="chVerdict" class="verdict">Chưa có dữ liệu.</div><button id="chReset">Đặt lại</button></div>
+      </div>
+
+      <div class="card">
+        <h3>Kiểm tra bàn phím: nhiều phím cùng lúc &amp; dội phím</h3>
+        <div class="hint first-hint">Bấm vào khung rồi giữ nhiều phím cùng lúc (vd. W + A + Shift + Space) để xem bàn phím báo được tối đa bao nhiêu phím. Phím "dội" là phím nhả ra rồi bị nhận lại chỉ sau &lt;25 ms.</div>
+        <div class="pad" id="kbPad" tabindex="0">Bấm vào đây rồi gõ phím</div>
+        <div class="stats">
+          <div><b id="kbNow">0</b><small>Đang giữ</small></div>
+          <div><b id="kbPeak">0</b><small>Nhiều nhất cùng lúc</small></div>
+          <div><b id="kbCount">0</b><small>Lần bấm</small></div>
+          <div><b id="kbBounce">0</b><small>Phím dội</small></div>
+          <button id="kbReset">Đặt lại</button>
+        </div>
+        <div class="hint" id="kbKeys">Phím đang giữ: –</div>
+        <div class="hint">Lưu ý: giới hạn có thể do chính bàn phím (nhiều bàn phím chỉ báo 6 phím qua USB) chứ không phải lỗi của Windows. Một số tổ hợp hệ thống (Win, Alt+Tab…) bị Windows giữ lại nên không hiện ở đây.</div>
+      </div>
     </section>
 
     <!-- NANG CAO (can Admin) -->
@@ -176,7 +227,7 @@
           mạng — giúp giảm độ trễ cho dữ liệu nhỏ, gửi liên tục như trong game online; không ảnh hưởng tốc độ
           tải file lớn. Cần quyền Admin. Nên khởi động lại máy (hoặc tắt/bật lại card mạng) sau khi đổi để chắc
           chắn có hiệu lực hoàn toàn.</div>
-        <label class="chk" style="margin-top:0"><input type="checkbox" id="cNetworkTweak"> Tắt Nagle's Algorithm (TcpAckFrequency = 1, TCPNoDelay = 1)</label>
+        <label class="chk first"><input type="checkbox" id="cNetworkTweak"> Tắt Nagle's Algorithm (TcpAckFrequency = 1, TCPNoDelay = 1)</label>
       </div>
     </section>
   </main>

@@ -1,13 +1,13 @@
 {
   "name": "mouse-keyboard-optimizer",
-  "version": "1.4.0",
+  "version": "1.6.0",
   "description": "Tối ưu chuột, bàn phím, game & hệ thống cho Windows",
   "main": "main.js",
   "author": "You",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder"
+    "dist": "electron-builder --publish never"
   },
   "devDependencies": {
     "electron": "^33.0.0",

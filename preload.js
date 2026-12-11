@@ -23,5 +23,7 @@ contextBridge.exposeInMainWorld('mko', {
   report: { export: inv('report:export') },
   backup: { export: inv('backup:export'), import: inv('backup:import') },
   advanced: { get: inv('advanced:get'), setBuffers: inv('advanced:setBuffers'), setNetwork: inv('advanced:setNetwork') },
+  games: { list: inv('games:list'), setEnabled: inv('games:setEnabled'), running: inv('games:running'), addPath: inv('games:addPath'), pick: inv('games:pick'), update: inv('games:update'), remove: inv('games:remove') },
+  onGamesChanged: (cb) => ipcRenderer.on('mko:games-changed', () => cb()),
   onSettingsChanged: (cb) => ipcRenderer.on('mko:settings-changed', () => cb())
 });

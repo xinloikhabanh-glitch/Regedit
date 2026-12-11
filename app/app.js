@@ -325,6 +325,151 @@ $('#cNetworkTweak').addEventListener('change', () => guard(async () => {
   setStatus(want ? "Đã tắt Nagle's Algorithm trên mọi card mạng." : 'Đã khôi phục mặc định Windows cho TCP.', 'ok');
 }));
 
+/* ---------- game tu dong ---------- */
+const PRIO = [['none', 'Không đổi'], ['above', 'Cao hơn bình thường'], ['high', 'Cao']];
+function opt(sel, value, text) { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); return o; }
+function gameCard(g) {
+  const card = document.createElement('div'); card.className = 'gcard' + (g.running ? ' live' : ''); card.dataset.id = g.id;
+  const head = document.createElement('div'); head.className = 'ghead';
+  const nm = document.createElement('div'); nm.className = 'name';
+  const b = document.createElement('b'); b.textContent = g.name;
+  const sm = document.createElement('small'); sm.textContent = g.path; sm.title = g.path;
+  nm.append(b, sm);
+  const live = document.createElement('span'); live.className = 'badge live'; live.textContent = 'Đang chạy'; live.hidden = !g.running;
+  const del = document.createElement('button'); del.textContent = 'Xoá';
+  head.append(nm, live, del);
+
+  const ctl = document.createElement('div'); ctl.className = 'gctl';
+  const l1 = document.createElement('label'); l1.textContent = 'Profile khi chơi game này';
+  const sp = document.createElement('select'); opt(sp, '', 'Không đổi cấu hình');
+  profiles.forEach((p) => opt(sp, p.id, (p.builtin ? '' : '★ ') + p.name));
+  sp.value = g.profileId && profiles.some((p) => p.id === g.profileId) ? g.profileId : ''; l1.appendChild(sp);
+  const l2 = document.createElement('label'); l2.textContent = 'Ưu tiên CPU cho game';
+  const sq = document.createElement('select'); PRIO.forEach(([v, t]) => opt(sq, v, t)); sq.value = g.priority; l2.appendChild(sq);
+  const l3 = document.createElement('label'); l3.className = 'chk';
+  const fso = document.createElement('input'); fso.type = 'checkbox'; fso.checked = !!g.fsoOff;
+  l3.append(fso, ' Tắt Fullscreen Optimizations cho game này');
+  ctl.append(l1, l2, l3);
+  card.append(head, ctl);
+
+  const upd = (patch, ok) => guard(async () => {
+    const r = await api.games.update(g.id, patch);
+    if (!r.ok) { setStatus('Lỗi: ' + r.error, 'err'); return loadGames(); }
+    setStatus(ok, 'ok');
+  });
+  sp.addEventListener('change', () => upd({ profileId: sp.value || null }, 'Đã lưu profile cho ' + g.name + '.'));
+  sq.addEventListener('change', () => upd({ priority: sq.value }, 'Đã lưu mức ưu tiên CPU cho ' + g.name + '.'));
+  fso.addEventListener('change', () => upd({ fsoOff: fso.checked }, (fso.checked ? 'Đã tắt' : 'Đã khôi phục') + ' Fullscreen Optimizations cho ' + g.name + ' — có hiệu lực ở lần mở game kế tiếp.'));
+  del.addEventListener('click', () => guard(async () => {
+    const r = await api.games.remove(g.id);
+    if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+    await loadGames(); setStatus('Đã xoá ' + g.name + ' khỏi danh sách.', 'ok');
+  }));
+  return card;
+}
+async function loadGames() {
+  const r = await api.games.list();
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  $('#gEnabled').checked = r.enabled;
+  const box = $('#gList'); box.innerHTML = '';
+  if (!r.games.length) {
+    const d = document.createElement('div'); d.className = 'card hint first-hint';
+    d.textContent = 'Chưa có game nào. Mở game rồi bấm "Chọn từ ứng dụng đang chạy" ở trên, hoặc thêm thẳng file .exe.';
+    box.appendChild(d); return;
+  }
+  r.games.forEach((g) => box.appendChild(gameCard(g)));
+}
+// Chi cap nhat nhan "Dang chay" (khong dung lai danh sach de khong dong dropdown nguoi dung dang mo)
+async function refreshLive() {
+  if (!$('#tab-games').classList.contains('active')) return;
+  const r = await api.games.list(); if (!r.ok) return;
+  r.games.forEach((g) => {
+    const c = $(`.gcard[data-id="${g.id}"]`); if (!c) return;
+    c.classList.toggle('live', g.running); $('.badge.live', c).hidden = !g.running;
+  });
+}
+if (api.onGamesChanged) api.onGamesChanged(refreshLive);
+$('#gEnabled').addEventListener('change', () => guard(async () => {
+  const r = await api.games.setEnabled($('#gEnabled').checked);
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  setStatus(r.enabled ? 'Đã bật tự nhận diện game.' : 'Đã tắt tự nhận diện game (cài đặt gốc được trả lại nếu đang trong phiên chơi).', 'ok');
+}));
+$('#gAdd').addEventListener('click', () => guard(async () => {
+  const r = await api.games.pick();
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  if (!r.canceled) { await loadGames(); setStatus(`Đã thêm ${r.game.name} (mặc định dùng profile FPS).`, 'ok'); }
+}));
+$('#gPickRun').addEventListener('click', () => guard(async () => {
+  const box = $('#gRunning');
+  setStatus('Đang quét ứng dụng đang mở…', 'warn');
+  const r = await api.games.running();
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  box.innerHTML = ''; box.hidden = false;
+  if (!r.apps.length) { box.textContent = 'Không thấy ứng dụng nào đang mở cửa sổ. Hãy mở game trước rồi thử lại.'; return setStatus('', ''); }
+  const h = document.createElement('div'); h.className = 'hint first-hint'; h.textContent = 'Bấm "Thêm" ở game bạn đang mở:'; box.appendChild(h);
+  r.apps.forEach((a) => {
+    const row = document.createElement('div'); row.className = 'item';
+    const nm = document.createElement('div'); nm.className = 'name';
+    const b = document.createElement('b'); b.textContent = a.title || a.name;
+    const sm = document.createElement('small'); sm.textContent = a.path; sm.title = a.path; nm.append(b, sm);
+    const bt = document.createElement('button'); bt.textContent = 'Thêm';
+    bt.addEventListener('click', () => guard(async () => {
+      const x = await api.games.addPath(a.path);
+      if (!x.ok) return setStatus('Lỗi: ' + x.error, 'err');
+      box.hidden = true; await loadGames(); setStatus(`Đã thêm ${x.game.name} (mặc định dùng profile FPS).`, 'ok');
+    }));
+    row.append(nm, bt); box.appendChild(row);
+  });
+  setStatus('', '');
+}));
+
+/* ---------- kiem tra: chuot click dup loi (chatter) ---------- */
+(() => {
+  const pad = $('#chPad'), THRESH = 40;
+  const st = [0, 1, 2].map(() => ({ n: 0, bad: 0, last: 0, min: Infinity }));
+  function render() {
+    let n = 0, bad = 0;
+    st.forEach((b, i) => {
+      $('#chN' + i).textContent = b.n; $('#chB' + i).textContent = b.bad;
+      $('#chM' + i).textContent = Number.isFinite(b.min) ? b.min.toFixed(0) + ' ms' : '–';
+      n += b.n; bad += b.bad;
+    });
+    const v = $('#chVerdict');
+    if (!n) { v.className = 'verdict'; v.textContent = 'Chưa có dữ liệu.'; }
+    else if (bad) { v.className = 'verdict bad'; v.textContent = `Có ${bad} lần 2 click cách nhau dưới ${THRESH} ms. Nếu bạn bấm chậm có chủ ý thì công tắc nút này nhiều khả năng đang bị chatter (mòn/bẩn) — thử chuột khác để so sánh.`; }
+    else if (n >= 30) { v.className = 'verdict ok'; v.textContent = `Ổn: ${n} click, không có cặp click nào bất thường.`; }
+    else { v.className = 'verdict'; v.textContent = `Chưa đủ dữ liệu (${n} click) — bấm thêm cho đủ khoảng 30 click mỗi nút.`; }
+  }
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  pad.addEventListener('pointerdown', (e) => {
+    const b = st[e.button]; if (!b || e.pointerType !== 'mouse') return;
+    const t = e.timeStamp;
+    if (b.last) { const dt = t - b.last; if (dt < b.min) b.min = dt; if (dt < THRESH) b.bad++; }
+    b.last = t; b.n++; render();
+  });
+  $('#chReset').addEventListener('click', () => { st.forEach((b) => { b.n = 0; b.bad = 0; b.last = 0; b.min = Infinity; }); render(); });
+})();
+
+/* ---------- kiem tra: ban phim nhieu phim cung luc + doi phim ---------- */
+(() => {
+  const pad = $('#kbPad'), BOUNCE = 25;
+  const down = new Set(), lastUp = new Map(); let peak = 0, count = 0, bounce = 0;
+  function render() {
+    $('#kbNow').textContent = down.size; $('#kbPeak').textContent = peak; $('#kbCount').textContent = count; $('#kbBounce').textContent = bounce;
+    $('#kbKeys').textContent = 'Phím đang giữ: ' + (down.size ? [...down].join(' + ') : '–');
+  }
+  pad.addEventListener('keydown', (e) => {
+    e.preventDefault();
+    if (e.repeat || down.has(e.code)) return;
+    const lu = lastUp.get(e.code);
+    if (lu !== undefined && e.timeStamp - lu < BOUNCE) bounce++;
+    down.add(e.code); count++; if (down.size > peak) peak = down.size; render();
+  });
+  pad.addEventListener('keyup', (e) => { e.preventDefault(); down.delete(e.code); lastUp.set(e.code, e.timeStamp); render(); });
+  pad.addEventListener('blur', () => { down.clear(); render(); });
+  $('#kbReset').addEventListener('click', () => { down.clear(); lastUp.clear(); peak = count = bounce = 0; render(); });
+})();
+
 /* ---------- tabs ---------- */
 const loaded = {};
 $$('.tab').forEach((t) => t.addEventListener('click', () => {
@@ -338,6 +483,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
     if (t.dataset.tab === 'startup') guard(loadStartup);
     if (t.dataset.tab === 'game') api.power.list().then(renderPower);
     if (t.dataset.tab === 'advanced') guard(loadAdvanced);
+    if (t.dataset.tab === 'games') guard(loadGames);
   }
 }));
 
