@@ -253,6 +253,78 @@ async function pollSys() {
 function startSys() { if (!sysTimer) { pollSys(); sysTimer = setInterval(pollSys, 2000); } }
 function stopSys() { clearInterval(sysTimer); sysTimer = 0; }
 
+/* ---------- tu khoi dong cung Windows + bao cao chan doan ---------- */
+(async () => {
+  const r = await api.autostart.get();
+  if (r.ok) $('#cAutostart').checked = r.enabled;
+})();
+$('#cAutostart').addEventListener('change', () => guard(async () => {
+  const want = $('#cAutostart').checked;
+  const r = await api.autostart.set(want);
+  if (!r.ok) { $('#cAutostart').checked = !want; return setStatus('Lỗi: ' + r.error, 'err'); }
+  setStatus(want ? 'Đã bật tự động áp dụng lại cấu hình mỗi khi khởi động Windows.' : 'Đã tắt tự động áp dụng lại.', 'ok');
+}));
+$('#bReport').addEventListener('click', () => guard(async () => {
+  setStatus('Đang tạo báo cáo…', 'warn');
+  const r = await api.report.export();
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  if (!r.canceled) setStatus('Đã lưu báo cáo: ' + r.path, 'ok');
+}));
+$('#bBackupExport').addEventListener('click', () => guard(async () => {
+  setStatus('Đang sao lưu…', 'warn');
+  const r = await api.backup.export();
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  if (!r.canceled) setStatus('Đã sao lưu: ' + r.path, 'ok');
+}));
+$('#bBackupImport').addEventListener('click', () => guard(async () => {
+  if (!confirm('Khôi phục sẽ GHI ĐÈ toàn bộ profile và lịch sử hiện tại bằng nội dung trong file sao lưu. Tiếp tục?')) return;
+  setStatus('Đang khôi phục…', 'warn');
+  const r = await api.backup.import();
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  if (r.canceled) return;
+  await loadProfiles();
+  await reload();
+  setStatus('Đã khôi phục xong.', 'ok');
+}));
+// Form duoc dong bo lai neu cai dat bi doi tu ngoai man hinh chinh (phim tat global / menu khay).
+if (api.onSettingsChanged) api.onSettingsChanged(() => { if (!working) reload(); });
+
+/* ---------- nang cao: buffer input + tat Nagle (can Admin) ---------- */
+function syncAdvLabels() {
+  $('#advMouseBufVal').textContent = $('#advMouseBuf').value;
+  $('#advKbBufVal').textContent = $('#advKbBuf').value;
+}
+$('#advMouseBuf').addEventListener('input', syncAdvLabels);
+$('#advKbBuf').addEventListener('input', syncAdvLabels);
+async function loadAdvanced() {
+  const r = await api.advanced.get();
+  if (!r.ok) { setStatus('Lỗi đọc cấu hình nâng cao: ' + r.error, 'err'); return; }
+  $('#advMouseBuf').value = r.buffers.mouse;
+  $('#advKbBuf').value = r.buffers.keyboard;
+  syncAdvLabels();
+  $('#cNetworkTweak').checked = r.network;
+}
+$('#bAdvBufApply').addEventListener('click', () => guard(async () => {
+  setStatus('Đang xin quyền Admin…', 'warn');
+  const r = await api.advanced.setBuffers(Number($('#advMouseBuf').value), Number($('#advKbBuf').value));
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  setStatus(`Đã đổi bộ đệm thành ${r.buffers.mouse} / ${r.buffers.keyboard} — khởi động lại máy để có hiệu lực.`, 'ok');
+}));
+$('#bAdvBufReset').addEventListener('click', () => guard(async () => {
+  setStatus('Đang xin quyền Admin…', 'warn');
+  const r = await api.advanced.setBuffers(100, 100);
+  if (!r.ok) return setStatus('Lỗi: ' + r.error, 'err');
+  $('#advMouseBuf').value = 100; $('#advKbBuf').value = 100; syncAdvLabels();
+  setStatus('Đã đặt lại bộ đệm mặc định — khởi động lại máy để có hiệu lực.', 'ok');
+}));
+$('#cNetworkTweak').addEventListener('change', () => guard(async () => {
+  const want = $('#cNetworkTweak').checked;
+  setStatus('Đang xin quyền Admin…', 'warn');
+  const r = await api.advanced.setNetwork(want);
+  if (!r.ok) { $('#cNetworkTweak').checked = !want; return setStatus('Lỗi: ' + r.error, 'err'); }
+  setStatus(want ? "Đã tắt Nagle's Algorithm trên mọi card mạng." : 'Đã khôi phục mặc định Windows cho TCP.', 'ok');
+}));
+
 /* ---------- tabs ---------- */
 const loaded = {};
 $$('.tab').forEach((t) => t.addEventListener('click', () => {
@@ -265,6 +337,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => {
     if (t.dataset.tab === 'clean') guard(scanClean);
     if (t.dataset.tab === 'startup') guard(loadStartup);
     if (t.dataset.tab === 'game') api.power.list().then(renderPower);
+    if (t.dataset.tab === 'advanced') guard(loadAdvanced);
   }
 }));
 

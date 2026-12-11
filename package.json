@@ -1,6 +1,6 @@
 {
   "name": "mouse-keyboard-optimizer",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "description": "Tối ưu chuột, bàn phím, game & hệ thống cho Windows",
   "main": "main.js",
   "author": "You",
@@ -16,6 +16,7 @@
   "build": {
     "appId": "com.yourname.mousekeyboardoptimizer",
     "productName": "Mouse & Keyboard Optimizer",
+    "publish": null,
     "directories": {
       "output": "dist",
       "buildResources": "build"

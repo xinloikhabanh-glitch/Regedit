@@ -18,5 +18,10 @@ contextBridge.exposeInMainWorld('mko', {
   sys: { info: inv('sys:info'), stats: inv('sys:stats') },
   clean: { scan: inv('clean:scan'), run: inv('clean:run') },
   startup: { list: inv('startup:list'), toggle: inv('startup:toggle') },
-  power: { list: inv('power:list'), set: inv('power:set'), ultimate: inv('power:ultimate') }
+  power: { list: inv('power:list'), set: inv('power:set'), ultimate: inv('power:ultimate') },
+  autostart: { get: inv('autostart:get'), set: inv('autostart:set') },
+  report: { export: inv('report:export') },
+  backup: { export: inv('backup:export'), import: inv('backup:import') },
+  advanced: { get: inv('advanced:get'), setBuffers: inv('advanced:setBuffers'), setNetwork: inv('advanced:setNetwork') },
+  onSettingsChanged: (cb) => ipcRenderer.on('mko:settings-changed', () => cb())
 });

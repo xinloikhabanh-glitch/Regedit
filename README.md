@@ -26,7 +26,7 @@ Thư mục gốc (`package.json`, `main.js`, `app/`...) là 1 ứng dụng Elect
 npm install
 npm run dist
 ```
-→ ra file `dist/MouseKeyboardOptimizer-Setup-1.1.0.exe` (có wizard: chọn thư mục cài, tạo shortcut
+→ ra file `dist/MouseKeyboardOptimizer-Setup-1.4.0.exe` (có wizard: chọn thư mục cài, tạo shortcut
 Desktop/Start Menu).
 
 Chạy thử không cần build:
@@ -52,6 +52,45 @@ npm start
 **Khởi động** — xem và bật/tắt app khởi động cùng Windows (giống Task Manager, không xoá gì).
 
 **Kiểm tra** — đo polling rate chuột (ước lượng) và tốc độ click (CPS).
+
+### Mới trong v1.4 — tinh chỉnh sâu hơn (tầng driver/hệ thống, cần quyền Admin)
+
+Tab mới **"⚙️ Nâng cao"** — khác với các cài đặt trước (chỉ ghi `HKCU`, không cần quyền gì), 2 mục này
+ghi vào `HKLM` nên mỗi lần bấm Áp dụng sẽ hiện hộp thoại UAC xin quyền Admin của Windows:
+
+- **Bộ đệm input chuột/bàn phím (driver)** — chỉnh `MouseDataQueueSize` / `KeyboardDataQueueSize`
+  (mặc định Windows là 100). Giảm xuống ~20-50 là tinh chỉnh được cộng đồng FPS dùng chuột polling
+  rate cao (500-1000Hz) áp dụng để giảm input lag; hiệu quả thực tế vẫn còn tranh cãi nên app chỉ cho
+  chỉnh bằng thanh trượt (khoá trong khoảng 8-100, không cho đặt quá thấp gây mất tín hiệu chuột) kèm
+  cảnh báo rõ ràng. **Cần khởi động lại máy** mới có hiệu lực vì driver chỉ đọc giá trị này lúc boot.
+- **Tắt Nagle's Algorithm cho mạng** — đặt `TcpAckFrequency=1` và `TCPNoDelay=1` trên mọi card mạng,
+  giảm độ trễ cho các gói tin nhỏ/gửi liên tục (game online), không ảnh hưởng tốc độ tải file lớn. Có
+  thể bật/tắt lại bất cứ lúc nào, không cần khởi động lại (khuyến nghị tắt/bật lại card mạng để chắc ăn).
+
+Cả 2 đều implement qua cơ chế tự mở 1 tiến trình PowerShell quyền Admin riêng (giống Task Scheduler
+"Run as administrator"), không nâng quyền toàn bộ app — phần còn lại của app vẫn chạy quyền user bình
+thường như trước.
+
+### Mới trong v1.3
+
+- **Khay hệ thống (system tray)**: bấm nút X không thoát app nữa — app thu nhỏ xuống khay hệ thống để
+  chạy nền. Chuột phải vào icon khay để: mở lại cửa sổ, áp dụng lại cấu hình gần nhất, bật/tắt tự
+  khởi động cùng Windows, hoặc Thoát hẳn.
+- **Phím tắt toàn cục `Ctrl + Alt + M`**: bật/tắt nhanh gia tốc chuột (1:1) ngay cả khi đang chơi
+  game toàn màn hình, không cần Alt-Tab mở lại app. Có thông báo nhỏ (balloon) xác nhận đã đổi.
+- **Sao lưu / khôi phục toàn bộ dữ liệu app** (tab Tổng quan): xuất tất cả profile, lịch sử hoàn tác
+  và cấu hình áp dụng gần nhất ra 1 file `.json`, dùng để khôi phục khi cài lại Windows hoặc chuyển
+  sang máy mới.
+
+### Mới trong v1.2
+
+- **Tự động áp dụng lại khi khởi động Windows** (tab Tổng quan): bật checkbox để app tự chạy ẩn lúc
+  đăng nhập Windows và áp lại đúng cấu hình bạn vừa áp dụng gần nhất — phòng khi Windows Update hoặc
+  1 chương trình khác ghi đè mất cài đặt.
+- **Xuất báo cáo chẩn đoán (.txt)** (tab Tổng quan): gộp thông tin máy, cài đặt hiện tại, chế độ
+  nguồn và danh sách khởi động vào 1 file để lưu lại hoặc gửi người khác xem giúp.
+- Đã thêm lại `"publish": null` vào `package.json` (lỗi "GitHub Personal Access Token is not set"
+  khi build bằng GitHub Actions).
 
 ### Sửa lỗi so với v1.0
 - `SPI_SETMOUSESPEED` truyền sai kiểu tham số (con trỏ mảng thay vì giá trị) nên tốc độ con trỏ có thể không áp dụng đúng ngay.

@@ -9,13 +9,14 @@
 <body>
 <div class="shell">
   <nav class="side">
-    <div class="brand"><b>MK Optimizer</b><small>v1.1</small></div>
+    <div class="brand"><b>MK Optimizer</b><small>v1.4</small></div>
     <button class="tab active" data-tab="overview">📊 Tổng quan</button>
     <button class="tab" data-tab="input" data-form="1">🖱️ Chuột &amp; Phím</button>
     <button class="tab" data-tab="game" data-form="1">🎮 Game &amp; Hệ thống</button>
     <button class="tab" data-tab="clean">🧹 Dọn dẹp</button>
     <button class="tab" data-tab="startup">🚀 Khởi động</button>
     <button class="tab" data-tab="tools">🧪 Kiểm tra</button>
+    <button class="tab" data-tab="advanced">⚙️ Nâng cao</button>
   </nav>
 
   <main>
@@ -36,6 +37,23 @@
           <ul id="checks" class="checks"></ul>
           <button id="bBoost" class="primary full">Áp dụng đề xuất cho game</button>
         </div>
+      </div>
+
+      <div class="card">
+        <h3>Duy trì &amp; chẩn đoán</h3>
+        <label class="chk" style="margin-top:0"><input type="checkbox" id="cAutostart"> Tự động áp dụng lại cấu hình này mỗi khi khởi động Windows</label>
+        <div class="hint">App sẽ tự chạy ẩn (không hiện cửa sổ) lúc đăng nhập Windows để áp lại đúng cấu hình bạn vừa áp dụng gần nhất, phòng khi Windows Update hoặc 1 chương trình khác ghi đè cài đặt.</div>
+        <button id="bReport">📄 Xuất báo cáo chẩn đoán (.txt)</button>
+        <div class="hint">Gồm thông tin máy, cài đặt hiện tại, chế độ nguồn và danh sách khởi động — tiện để lưu lại hoặc gửi cho người khác xem giúp.</div>
+        <button id="bBackupExport">💾 Sao lưu toàn bộ dữ liệu app (.json)</button>
+        <button id="bBackupImport">📂 Khôi phục từ file sao lưu</button>
+        <div class="hint">Gồm toàn bộ profile bạn đã lưu, lịch sử hoàn tác và cấu hình áp dụng gần nhất — hữu ích khi cài lại Windows hoặc chuyển sang máy mới.</div>
+      </div>
+
+      <div class="card">
+        <h3>Khay hệ thống &amp; phím tắt</h3>
+        <div class="hint">Bấm nút X không thoát app — app sẽ thu nhỏ xuống khay hệ thống (gần đồng hồ) để chạy nền. Bấm vào icon khay để mở lại, chuột phải để áp dụng lại cấu hình gần nhất, bật/tắt tự khởi động, hoặc Thoát hẳn.</div>
+        <div class="hint"><b>Ctrl + Alt + M</b>: bật/tắt nhanh gia tốc chuột ngay cả khi đang chơi game toàn màn hình, không cần mở lại app.</div>
       </div>
     </section>
 
@@ -131,6 +149,34 @@
         <h3>Kiểm tra tốc độ click (CPS)</h3>
         <div class="pad" id="cpsPad">Bấm chuột liên tục trong 5 giây — lần click đầu tiên sẽ bắt đầu tính giờ</div>
         <div class="stats"><div><b id="cpsVal">0.0</b><small>CPS</small></div><div><b id="cpsCount">0</b><small>Lần click</small></div><div><b id="cpsLeft">5.0</b><small>Giây còn lại</small></div></div>
+      </div>
+    </section>
+
+    <!-- NANG CAO (can Admin) -->
+    <section class="pane" id="tab-advanced">
+      <h2>Nâng cao (cần quyền Admin)</h2>
+      <div class="card">
+        <h3>Bộ đệm input chuột/bàn phím (tầng driver)</h3>
+        <div class="hint">Mặc định Windows là 100. Một số người chơi FPS dùng chuột polling rate cao (500–1000Hz)
+          giảm xuống khoảng 20–50 để giảm độ trễ input; hiệu quả thực tế còn gây tranh cãi giữa cộng đồng, và
+          giảm quá thấp (dưới ~16–20) có thể làm chuột "giật"/mất tín hiệu khi di chuyển nhanh. Chỉ nên thử nếu
+          bạn thực sự nhạy với input lag. <b>Bắt buộc khởi động lại máy</b> sau khi đổi mới có hiệu lực (driver
+          chỉ đọc giá trị này lúc khởi động).</div>
+        <div class="row"><label>Bộ đệm chuột</label><input type="range" id="advMouseBuf" min="8" max="100" step="1"><span class="val" id="advMouseBufVal"></span></div>
+        <div class="row"><label>Bộ đệm bàn phím</label><input type="range" id="advKbBuf" min="8" max="100" step="1"><span class="val" id="advKbBufVal"></span></div>
+        <div class="btns">
+          <button id="bAdvBufApply" class="primary">Áp dụng (sẽ hiện hộp thoại xin quyền Admin)</button>
+          <button id="bAdvBufReset">Đặt lại mặc định (100 / 100)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Giảm độ trễ mạng cho game online (tắt Nagle's Algorithm)</h3>
+        <div class="hint">Tắt cơ chế gộp các gói tin TCP nhỏ lại trước khi gửi (Nagle's Algorithm) trên mọi card
+          mạng — giúp giảm độ trễ cho dữ liệu nhỏ, gửi liên tục như trong game online; không ảnh hưởng tốc độ
+          tải file lớn. Cần quyền Admin. Nên khởi động lại máy (hoặc tắt/bật lại card mạng) sau khi đổi để chắc
+          chắn có hiệu lực hoàn toàn.</div>
+        <label class="chk" style="margin-top:0"><input type="checkbox" id="cNetworkTweak"> Tắt Nagle's Algorithm (TcpAckFrequency = 1, TCPNoDelay = 1)</label>
       </div>
     </section>
   </main>
